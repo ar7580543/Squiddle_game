@@ -2,45 +2,88 @@ extends Node
 var game_over = 0
 var light_state = "Green"
 var time_left = 30
+var player_won = false
+static var skip_start_screen = false
+
+# Difficulty settings
+var fakeout_chance = 0.0
+var min_green_time = 1.5
+var max_green_time = 3.5
+static var round_number = 1
 
 func _ready() -> void:
 	#green on, doll facing back. show UI
+	apply_difficulty()
 	$TimerLabel.text = str(time_left)
 	$GreenOn.visible = true
 	$RedOn.visible = false
 	$Doll.play("back")
 	$CanvasLayer/StartOverlay.visible = true
 	$CanvasLayer/StartOverlay/RestartButton.text = "Play"
+	if skip_start_screen == true:
+		$CanvasLayer/StartOverlay.visible = false
+		$Player.set_physics_process(true)
+		$LightTimer.start(2.0)
+		$CountDown.start()
+	else:
+		$Player.set_physics_process(false)
+		$CanvasLayer/StartOverlay/RestartButton.text = "Play"
+		$CanvasLayer/StartOverlay.visible = true
 func _on_light_timer_timeout() :
 	if game_over == 1 :
 		return
 	if light_state == "Green" :
-		light_state = "Yellow"
-		$RedOn.visible = false
-		$GreenOn.visible = false
-		$Doll.play("turn")
-		$LightTimer.start(0.5)
-	elif light_state == "Yellow" :
-		light_state = "Red"
-		$RedOn.visible = true
-		$GreenOn.visible = false
-		$Doll.play("front")
-		$LightTimer.start(randf_range(1.5, 3.5))
-	else :
+		if randf() < fakeout_chance:
+			light_state = "Yellow"
+			$GreenOn.visible = false
+			$RedOn.visible = false
+			$Doll.stop()
+			$Doll.play("turn")
+			await get_tree().create_timer(0.25).timeout
+			if game_over == 1:
+				return
+			light_state = "Green"
+			$GreenOn.visible = true
+			$Doll.play_backwards("turn")
+			await $Doll.animation_finished
+			if game_over == 1:
+				return
+
+			$Doll.play("back")
+			$LightTimer.start(randf_range(0.6, 1.5))
+
+		else:
+			light_state = "Yellow"
+			$GreenOn.visible = false
+			$RedOn.visible = false
+			$Doll.stop()
+			$Doll.play("turn")
+
+			await $Doll.animation_finished
+			if game_over == 1:
+				return
+
+			light_state = "Red"
+			$RedOn.visible = true
+			$Doll.play("front")
+			$LightTimer.start(randf_range(1.2, 3.0))
+	else:
 		light_state = "Green"
 		$GreenOn.visible = true
 		$RedOn.visible = false
 		$Doll.play("back")
-		$LightTimer.start(randf_range(1.5, 3.5))
+		$LightTimer.start(randf_range(min_green_time, max_green_time))
 
 func _on_finish_line_body_entered(body: Node2D):
-	if body.name == "Player" :
-		print("You, Win!")
-		$CanvasLayer/StartOverlay/ResultLabel.text = "You Win!!!"
-		$CanvasLayer/StartOverlay.visible = true
-		$Player.set_physics_process(false)
-		$LightTimer.stop()
+	if body.name == "Player" and game_over == 0:
+		player_won = true
 		game_over = 1
+		$LightTimer.stop()
+		$CountDown.stop()
+		$Player.set_physics_process(false)
+		$CanvasLayer/StartOverlay/ResultLabel.text = "Round " + str(round_number) + " Cleared!"
+		$CanvasLayer/StartOverlay/RestartButton.text = "Next Round"
+		$CanvasLayer/StartOverlay.visible = true
 
 func _process(_delta: float):
 	if game_over == 0 and light_state == "Red" and $Player.velocity != Vector2.ZERO :
@@ -63,13 +106,36 @@ func _on_count_down_timeout() -> void:
 		$CanvasLayer/StartOverlay.visible = true
 
 func _on_restart_button_pressed() -> void:
-	# Game hasn't started yet, so hide overlay and start
 	if game_over == 1:
-		# Round ended: reload everything (player position, timer, stamina, lights)
+		if player_won == true:
+			round_number += 1
+		else:
+			round_number = 1
+		skip_start_screen = true
 		get_tree().reload_current_scene()
 	else:
-		# First start: hide overlay and begin the round
 		$CanvasLayer/StartOverlay.visible = false
 		$Player.set_physics_process(true)
 		$LightTimer.start(2.0)
 		$CountDown.start()
+
+func apply_difficulty() -> void:
+	$CanvasLayer/RoundLabel.text = "Round " + str(round_number)
+	if round_number == 1:
+		time_left = 30
+		fakeout_chance = 0.15
+		$Doll.speed_scale = 1.0
+		min_green_time = 1.5
+		max_green_time = 3.5
+	elif round_number == 2:
+		time_left = 25
+		fakeout_chance = 0.35
+		$Doll.speed_scale = 1.35
+		min_green_time = 1.0
+		max_green_time = 2.8
+	else:
+		time_left = 20
+		fakeout_chance = 0.50
+		$Doll.speed_scale = 1.7
+		min_green_time = 0.7
+		max_green_time = 2.2
