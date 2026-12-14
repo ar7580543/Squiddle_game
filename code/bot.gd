@@ -4,6 +4,9 @@ var speed = 80.0
 var alive = true
 var finished = false
 var in_mud = false
+var knockback = Vector2.ZERO
+var knockback_friction = 1.0
+var base_color = Color.WHITE
 
 var reaction_timer = 0.0
 var last_light = "Green"
@@ -11,8 +14,8 @@ var last_light = "Green"
 func  _ready() -> void:
 	add_to_group("bots")
 	speed = randf_range(90.0, 150.0)
-	modulate = Color(randf_range(0.55, 0.9), randf_range(0.7, 1.0), randf_range(0.55, 0.9))
-	
+	base_color = Color(randf_range(0.55, 0.9), randf_range(0.7, 1.0), randf_range(0.55, 0.9))
+	modulate = base_color
 func _physics_process(delta: float) -> void:
 	var main = get_tree().current_scene
 	if main == null or not alive or finished:
@@ -32,18 +35,25 @@ func _physics_process(delta: float) -> void:
 				reaction_timer = 0.0
 		last_light = main.light_state
 	var current_speed = speed * 0.3 if in_mud else speed
+	var move_vel = Vector2.ZERO
 	if main.light_state == "Green":
-		velocity = Vector2(0, -current_speed)
+		move_vel = Vector2(0, -current_speed)
 	elif reaction_timer > 0.0:
 		reaction_timer -= delta
-		velocity = Vector2(0, -current_speed)
-	else:
-		velocity = Vector2.ZERO
+		move_vel = Vector2(0, -current_speed)
+	knockback = knockback.move_toward(Vector2.ZERO, knockback_friction * delta)
+	velocity = move_vel + knockback
 	move_and_slide()
 	if main.light_state == "Red" and velocity != Vector2.ZERO:
 		eliminate()
-
-
+		
+func shove(direction: Vector2, force: float) -> void:
+	if not alive or finished:
+		return
+	knockback = direction.normalized() * force
+	modulate = Color(1.5, 1.5, 0.6)
+	var tween = create_tween()
+	tween.tween_property(self, "modulate", base_color, 0.2)
 func eliminate() -> void:
 	alive = false
 	velocity = Vector2.ZERO
