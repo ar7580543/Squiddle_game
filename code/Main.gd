@@ -14,6 +14,7 @@ static var round_number = 1
 func _ready() -> void:
 	#green on, doll facing back. show UI
 	apply_difficulty()
+	update_alive_count()
 	$TimerLabel.text = str(time_left)
 	$GreenOn.visible = true
 	$RedOn.visible = false
@@ -139,3 +140,13 @@ func apply_difficulty() -> void:
 		$Doll.speed_scale = 1.7
 		min_green_time = 0.7
 		max_green_time = 2.2
+func update_alive_count() -> void:
+	var bots = get_tree().get_nodes_in_group("bots")
+	var total = bots.size() + 1
+	var alive_count = 0
+	if game_over == 0 or player_won:
+		alive_count += 1
+	for bot in bots:
+		if bot.alive:
+			alive_count += 1
+	$CanvasLayer/AliveLabel.text = "Alive: " + str(alive_count) + " / " + str(total)
