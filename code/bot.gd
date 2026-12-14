@@ -5,8 +5,9 @@ var alive = true
 var finished = false
 var in_mud = false
 var knockback = Vector2.ZERO
-var knockback_friction = 1.0
+var knockback_friction = 450.0
 var base_color = Color.WHITE
+var flash_tween: Tween
 
 var reaction_timer = 0.0
 var last_light = "Green"
@@ -16,6 +17,14 @@ func  _ready() -> void:
 	speed = randf_range(90.0, 150.0)
 	base_color = Color(randf_range(0.55, 0.9), randf_range(0.7, 1.0), randf_range(0.55, 0.9))
 	modulate = base_color
+	
+	var num_label = Label.new()
+	num_label.text = "%03d" % randi_range(1, 455)
+	num_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	num_label.add_theme_font_size_override("font_size", 11)
+	num_label.size = Vector2(40, 20)
+	num_label.position = Vector2(-20, -45)
+	$CollisionShape2D.add_child(num_label)
 func _physics_process(delta: float) -> void:
 	var main = get_tree().current_scene
 	if main == null or not alive or finished:
@@ -46,21 +55,26 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if main.light_state == "Red" and velocity != Vector2.ZERO:
 		eliminate()
-		
+	
 func shove(direction: Vector2, force: float) -> void:
 	if not alive or finished:
 		return
 	knockback = direction.normalized() * force
+	if flash_tween != null and flash_tween.is_valid():
+		flash_tween.kill()
 	modulate = Color(1.5, 1.5, 0.6)
-	var tween = create_tween()
-	tween.tween_property(self, "modulate", base_color, 0.2)
+	flash_tween = create_tween()
+	flash_tween.tween_property(self, "modulate", base_color, 0.2)
+
 func eliminate() -> void:
 	alive = false
 	velocity = Vector2.ZERO
+	knockback = Vector2.ZERO
+	if flash_tween != null and flash_tween.is_valid():
+		flash_tween.kill()
 	modulate = Color(1.0, 0.25, 0.25, 0.75)
 	rotation_degrees = 90
 	$CollisionShape2D.set_deferred("disabled", true)
-
 	var main = get_tree().current_scene
 	if main != null and main.has_method("update_alive_count"):
 		main.update_alive_count()
