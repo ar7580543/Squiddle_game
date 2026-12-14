@@ -1,4 +1,5 @@
 extends Node
+
 var game_over = 0
 var light_state = "Green"
 var time_left = 30
@@ -11,16 +12,22 @@ var min_green_time = 1.5
 var max_green_time = 3.5
 static var round_number = 1
 
+# Visual FX
+var shake_strength = 0.0
+var doll_eye_offset = Vector2(0, -15)
+
+@onready var laser_line: Line2D = $LaserLine
+@onready var camera: Camera2D = $Camera2D
+@onready var red_tint: ColorRect = $CanvasLayer/RedTint
+
 func _ready() -> void:
-	#green on, doll facing back. show UI
 	apply_difficulty()
 	update_alive_count()
 	$TimerLabel.text = str(time_left)
 	$GreenOn.visible = true
 	$RedOn.visible = false
 	$Doll.play("back")
-	$CanvasLayer/StartOverlay.visible = true
-	$CanvasLayer/StartOverlay/RestartButton.text = "Play"
+
 	if skip_start_screen == true:
 		$CanvasLayer/StartOverlay.visible = false
 		$Player.set_physics_process(true)
@@ -30,10 +37,11 @@ func _ready() -> void:
 		$Player.set_physics_process(false)
 		$CanvasLayer/StartOverlay/RestartButton.text = "Play"
 		$CanvasLayer/StartOverlay.visible = true
-func _on_light_timer_timeout() :
-	if game_over == 1 :
+
+func _on_light_timer_timeout():
+	if game_over == 1:
 		return
-	if light_state == "Green" :
+	if light_state == "Green":
 		if randf() < fakeout_chance:
 			light_state = "Yellow"
 			$GreenOn.visible = false
@@ -52,7 +60,6 @@ func _on_light_timer_timeout() :
 
 			$Doll.play("back")
 			$LightTimer.start(randf_range(0.6, 1.5))
-
 		else:
 			light_state = "Yellow"
 			$GreenOn.visible = false
@@ -66,12 +73,14 @@ func _on_light_timer_timeout() :
 
 			light_state = "Red"
 			$RedOn.visible = true
+			red_tint.visible = true
 			$Doll.play("front")
 			$LightTimer.start(randf_range(1.2, 3.0))
 	else:
 		light_state = "Green"
 		$GreenOn.visible = true
 		$RedOn.visible = false
+		red_tint.visible = false
 		$Doll.play("back")
 		$LightTimer.start(randf_range(min_green_time, max_green_time))
 
@@ -79,6 +88,7 @@ func _on_finish_line_body_entered(body: Node2D):
 	if body.name == "Player" and game_over == 0:
 		player_won = true
 		game_over = 1
+		red_tint.visible = false
 		$LightTimer.stop()
 		$CountDown.stop()
 		$Player.set_physics_process(false)
@@ -88,26 +98,44 @@ func _on_finish_line_body_entered(body: Node2D):
 	elif body.is_in_group("bots") and body.alive and not body.finished:
 		body.finished = true
 		update_alive_count()
-		
-func _process(_delta: float):
-	if game_over == 0 and light_state == "Red" and $Player.velocity != Vector2.ZERO :
+
+func _process(delta: float):
+	if shake_strength > 0.0:
+		shake_strength = move_toward(shake_strength, 0.0, 28.0 * delta)
+		camera.offset = Vector2(randf_range(-shake_strength, shake_strength), randf_range(-shake_strength, shake_strength))
+	else:
+		camera.offset = Vector2.ZERO
+
+	if game_over == 0 and light_state == "Red" and $Player.velocity != Vector2.ZERO:
 		print("Eliminated!")
-		$CanvasLayer/StartOverlay/ResultLabel.text = "Game Over"
+		trigger_elimination_fx($Player/AnimatedSprite2D.global_position)
 		game_over = 1
+		player_won = false
+		red_tint.visible = false
 		$LightTimer.stop()
+		$CountDown.stop()
 		$Player.set_physics_process(false)
+		$CanvasLayer/StartOverlay/ResultLabel.text = "Game Over"
+		$CanvasLayer/StartOverlay/RestartButton.text = "Try Again"
 		$CanvasLayer/StartOverlay.visible = true
+		update_alive_count()
 
 func _on_count_down_timeout() -> void:
-	time_left = time_left -1
+	if game_over == 1:
+		return
+	time_left = time_left - 1
 	$TimerLabel.text = str(time_left)
 	if time_left <= 0:
 		game_over = 1
+		player_won = false
+		red_tint.visible = false
 		$LightTimer.stop()
 		$CountDown.stop()
 		$Player.set_physics_process(false)
 		$CanvasLayer/StartOverlay/ResultLabel.text = "Time's Up!"
+		$CanvasLayer/StartOverlay/RestartButton.text = "Try Again"
 		$CanvasLayer/StartOverlay.visible = true
+		update_alive_count()
 
 func _on_restart_button_pressed() -> void:
 	if game_over == 1:
@@ -184,6 +212,7 @@ func check_pass_limit() -> void:
 	if finished_count > alive_total / 2.0:
 		game_over = 1
 		player_won = false
+		red_tint.visible = false
 		$LightTimer.stop()
 		$CountDown.stop()
 		$Player.set_physics_process(false)
@@ -191,3 +220,16 @@ func check_pass_limit() -> void:
 		$CanvasLayer/StartOverlay/RestartButton.text = "Try Again"
 		$CanvasLayer/StartOverlay.visible = true
 		update_alive_count()
+
+func add_shake(amount: float) -> void:
+	shake_strength = max(shake_strength, amount)
+
+func trigger_elimination_fx(target_pos: Vector2) -> void:
+	add_shake(9.0)
+	laser_line.clear_points()
+	laser_line.add_point($Doll.global_position + doll_eye_offset)
+	laser_line.add_point(target_pos)
+	laser_line.visible = true
+	await get_tree().create_timer(0.15).timeout
+	if is_instance_valid(laser_line):
+		laser_line.visible = false
