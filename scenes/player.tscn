@@ -1,0 +1,56 @@
+[gd_scene format=3 uid="uid://cnyb1cfpstmsg"]
+
+[ext_resource type="Texture2D" uid="uid://kgohpkmuste2" path="res://assets/squid_game_game_one_sprite_sheet_pixel_art__by_wickedsmirks_dewh2em.png" id="1_3vyb7"]
+[ext_resource type="Script" uid="uid://cwu2dlvs67yg8" path="res://scripts/player.gd" id="1_g2els"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_g2els"]
+atlas = ExtResource("1_3vyb7")
+region = Rect2(877, 125, 28, 18)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qhqgy"]
+atlas = ExtResource("1_3vyb7")
+region = Rect2(1118, 126, 28, 18)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dqkch"]
+atlas = ExtResource("1_3vyb7")
+region = Rect2(1150, 126, 28, 18)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_rkuxd"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_g2els")
+}],
+"loop": 1,
+"name": &"idle",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qhqgy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dqkch")
+}],
+"loop": 1,
+"name": &"run",
+"speed": 5.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_3ip1f"]
+size = Vector2(30, 14)
+
+[node name="Player" type="CharacterBody2D" unique_id=1900754531]
+position = Vector2(1, -1)
+motion_mode = 1
+script = ExtResource("1_g2els")
+metadata/_edit_group_ = true
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=760993967]
+sprite_frames = SubResource("SpriteFrames_rkuxd")
+animation = &"idle"
+frame_progress = 0.4984682
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1629139672]
+position = Vector2(-1, 1)
+shape = SubResource("RectangleShape2D_3ip1f")
