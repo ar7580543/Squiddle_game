@@ -41,3 +41,10 @@ I built this for Hack Club. I wanted to make a fast arcade game in Godot 4 from 
 2. Open **Godot 4** and click **Import**, select `project.godot`.
 
 3. Press `F5` (. Click the Play button) to start from the title menu (`scenes/control.tscn`).
+
+
+
+
+## AI Ussage
+
+i used AI to debug and to find ways to implement the mechanics i had in mind 
