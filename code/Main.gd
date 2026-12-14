@@ -85,7 +85,10 @@ func _on_finish_line_body_entered(body: Node2D):
 		$CanvasLayer/StartOverlay/ResultLabel.text = "Round " + str(round_number) + " Cleared!"
 		$CanvasLayer/StartOverlay/RestartButton.text = "Next Round"
 		$CanvasLayer/StartOverlay.visible = true
-
+	elif body.is_in_group("bots") and body.alive and not body.finished:
+		body.finished = true
+		update_alive_count()
+		
 func _process(_delta: float):
 	if game_over == 0 and light_state == "Red" and $Player.velocity != Vector2.ZERO :
 		print("Eliminated!")
@@ -140,13 +143,51 @@ func apply_difficulty() -> void:
 		$Doll.speed_scale = 1.7
 		min_green_time = 0.7
 		max_green_time = 2.2
+
 func update_alive_count() -> void:
 	var bots = get_tree().get_nodes_in_group("bots")
 	var total = bots.size() + 1
 	var alive_count = 0
+	var finished_count = 0
+
 	if game_over == 0 or player_won:
 		alive_count += 1
 	for bot in bots:
 		if bot.alive:
 			alive_count += 1
+			if bot.finished:
+				finished_count += 1
+
 	$CanvasLayer/AliveLabel.text = "Alive: " + str(alive_count) + " / " + str(total)
+
+	var lose_at = int(floor(alive_count / 2.0)) + 1
+	$CanvasLayer/PassedLabel.text = "Passed: " + str(finished_count) + " (Lose at " + str(lose_at) + ")"
+
+	if finished_count >= lose_at - 1 and game_over == 0:
+		$CanvasLayer/PassedLabel.modulate = Color(1.0, 0.3, 0.3)
+	else:
+		$CanvasLayer/PassedLabel.modulate = Color.WHITE
+
+	check_pass_limit()
+
+func check_pass_limit() -> void:
+	if game_over == 1:
+		return
+	var bots = get_tree().get_nodes_in_group("bots")
+	var alive_total = 1
+	var finished_count = 0
+	for bot in bots:
+		if bot.alive:
+			alive_total += 1
+			if bot.finished:
+				finished_count += 1
+	if finished_count > alive_total / 2.0:
+		game_over = 1
+		player_won = false
+		$LightTimer.stop()
+		$CountDown.stop()
+		$Player.set_physics_process(false)
+		$CanvasLayer/StartOverlay/ResultLabel.text = "You Lose! Over half finished before you (" + str(finished_count) + "/" + str(alive_total) + ")"
+		$CanvasLayer/StartOverlay/RestartButton.text = "Try Again"
+		$CanvasLayer/StartOverlay.visible = true
+		update_alive_count()
