@@ -19,7 +19,7 @@ func _physics_process(delta: float) -> void:
 	#movement
 	var direction := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if in_mud == true:
-		current_speed = 50
+		current_speed = 80
 	velocity = direction * current_speed
 	move_and_slide()
 	#animation
@@ -30,9 +30,11 @@ func _physics_process(delta: float) -> void:
 	else :
 		anim.play("idle")
 	progress_bar.value = stamina
+#player in or out of mud
+func _on_mud_body_entered(_body: Node2D) -> void:
+	if _body == self:
+		in_mud = true
 
-func _on_mud_body_entered(body: Node2D) -> void:
-	in_mud = true
-
-func _on_mud_body_exited(body: Node2D) -> void:
-	in_mud = false
+func _on_mud_body_exited(_body: Node2D) -> void:
+	if _body == self:
+		in_mud = false
